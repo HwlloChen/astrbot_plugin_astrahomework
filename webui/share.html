@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>班级白板作业</title>
+  <link rel="stylesheet" href="/share/assets/glightbox.min.css">
+  <link rel="stylesheet" href="/share/assets/katex.min.css">
+  <link rel="stylesheet" href="/share/assets/share.css">
+  <script defer src="/share/assets/katex.min.js"></script>
+  <script defer src="/share/assets/glightbox.min.js"></script>
+  <script defer src="/share/assets/share.js"></script>
+</head>
+<body>
+  <div id="page-shell">
+    <a class="skip" href="#content">跳到作业内容</a>
+    <main id="content">
+      <header class="hero">
+        <p class="eyebrow">CLASSROOM · 班级白板</p>
+        <h1>今日白板作业</h1>
+        <p class="filename" title="$name">$name</p>
+      </header>
+      $navigation
+      $cards
+      $summary
+      $pdf
+      $empty
+      <noscript><p class="notice">图片仍可点击查看原图，总结可直接阅读；公式保留 LaTeX 文本。启用 JavaScript 后可排版公式、复制总结及缩放图片。</p></noscript>
+      <footer>
+        <p>AI 识别可能有误，请以原始白板和老师的安排为准。<br>此链接仅供班级使用，请勿公开转发。</p>
+        <a class="back-top" href="#content">回到顶部 ↑</a>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+name: astrbot_plugin_astrahomework
+display_name: 班级白板作业
+desc: 上传并分析白板 PDF，向订阅的班级群推送作业及总结。
+version: v1.0.5
+author: etaris

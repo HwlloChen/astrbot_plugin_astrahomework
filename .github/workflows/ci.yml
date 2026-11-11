@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      # The plugin declares its runtime dependencies in requirements.txt; AstrBot
+      # itself is not installed, so tests that need it skip explicitly.
+      - name: Install dependencies
+        run: uv venv && uv pip install -r requirements.txt aiohttp
+
+      - name: Run unit tests
+        run: uv run python -m unittest discover -v -p 'test_*.py'
+
+      - name: Check JavaScript fixtures
+        run: |
+          node --check webui/assets/share.js
+          node --check test_share.js
+          node --check test_web_summary.js
+
+  lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: check --output-format=github

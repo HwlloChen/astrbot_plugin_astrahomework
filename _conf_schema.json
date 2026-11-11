@@ -1,0 +1,45 @@
+{
+  "api_token": {"description": "已废弃的旧令牌（不再授权）", "type": "string", "default": "", "secret": true, "invisible": true},
+  "classes": {
+    "description": "班级与独立上传令牌", "type": "template_list", "default": [],
+    "templates": {"class": {
+      "name": "班级", "display_item": "class_name",
+      "items": {
+        "class_name": {"description": "唯一班级名称（稳定身份，不可重命名或复用）", "type": "string", "default": ""},
+        "token": {"description": "班级独立令牌", "type": "string", "default": "", "secret": true, "hint": "随机长令牌；空令牌、重复名称或重复令牌会停用所有班级授权。"}
+      }
+    }}
+  },
+  "bind_host": {"description": "API 监听地址", "type": "string", "default": "127.0.0.1"},
+  "port": {"description": "API 端口", "type": "int", "default": 59178},
+  "proxy_protocol_version": {"description": "FRP PROXY 协议", "type": "string", "default": "disabled", "options": ["disabled", "v2"], "hint": "仅当同机 frpc 使用 proxy_protocol_version=v2 时开启；监听地址必须是 127.0.0.1 或 ::1。保存后重载插件。不是 TLS/HTTPS 支持。"},
+  "analysis_batch_size": {"description": "每批交给 AI 分析的图片页数（1–16）", "type": "int", "default": 4, "hint": "严格整数，不能为布尔值；建议保持较小值以控制模型负载。"},
+  "provider_id": {"description": "白板识别模型", "type": "string", "default": "", "_special": "select_provider", "hint": "留空时使用首个启用群的会话模型。"},
+  "public_url": {"description": "公开分享地址", "type": "string", "default": "", "hint": "如 https://school.example.com；需将 /share/ 反代至本插件端口。"},
+  "groups": {
+    "description": "群聊订阅与独立配置",
+    "type": "template_list",
+    "templates": {
+      "group": {
+        "name": "群聊订阅",
+        "display_item": "group_name",
+        "items": {
+          "enabled": {"description": "明确启用此群", "type": "bool", "default": false},
+          "class_name": {"description": "所属班级", "type": "string", "default": "", "options": [""], "hint": "先保存班级配置并重新打开设置，班级名称才会出现在下拉菜单中。未分配班级不推送。"},
+          "group_name": {"description": "群名称", "type": "string", "default": ""},
+          "group_id": {"description": "群 ID", "type": "string", "default": ""},
+          "umo": {"description": "统一消息来源（UMO）", "type": "string", "default": ""},
+          "homework": {"description": "启用每日作业提取", "type": "bool", "default": true},
+          "summary": {"description": "启用今日白板总结", "type": "bool", "default": true},
+          "send_homework_text": {"description": "推送作业文字", "type": "bool", "default": true},
+          "send_homework_images": {"description": "推送作业图片附件", "type": "bool", "default": false},
+          "send_homework_link": {"description": "推送作业图片链接", "type": "bool", "default": true},
+          "send_summary": {"description": "推送总结", "type": "bool", "default": true},
+          "send_pdf": {"description": "推送 PDF 附件", "type": "bool", "default": false},
+          "send_pdf_link": {"description": "推送 PDF 链接", "type": "bool", "default": true}
+        }
+      }
+    },
+    "default": []
+  }
+}
