@@ -4,12 +4,19 @@ Official, unmodified distribution from the KaTeX npm package:
 https://registry.npmjs.org/katex/-/katex-0.16.22.tgz
 
 Upstream: https://github.com/KaTeX/KaTeX/tree/v0.16.22
-License: MIT; retained verbatim in `KATEX-LICENSE`.
+
+License: MIT, retained verbatim in `KATEX-LICENSE`. The npm tarball ships only
+that `LICENSE` file, and the upstream README's "License" section states KaTeX is
+MIT-licensed, so the `dist/fonts/` files are redistributed under the same MIT
+grant without any separate font license. No file was modified.
 
 Copied `dist/katex.min.js`, `dist/katex.min.css` and all files in
 `dist/fonts/`. These are served locally, never through a runtime CDN.
 All three upstream font formats are retained for CSS fallback compatibility.
 Only explicitly named vendor files are public; provenance and licenses are not.
+
+Copyright (c) 2013-2020 Khan Academy and other contributors, as stated in
+`KATEX-LICENSE`.
 
 SHA-256:
 

@@ -414,7 +414,8 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             "/share/assets/share.html",
             "/share/assets/%2e%2e%2fapi.py",
             "/share/assets/.git",
-            "/share/assets/glightbox.js.gz.b64",
+            "/share/assets/GLIGHTBOX-LICENSE.md",
+            "/share/assets/KATEX-LICENSE",
         ):
             async with self.client.get(path) as response:
                 self.assertEqual(response.status, 404, path)
