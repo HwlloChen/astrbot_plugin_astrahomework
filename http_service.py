@@ -16,6 +16,11 @@ ASSETS = Path(__file__).parent / "webui" / "assets"
 ASSET_TYPES = {
     "share.css": "text/css",
     "share.js": "text/javascript",
+    "whiteboard.js": "text/javascript",
+    "endfield.css": "text/css",
+    "fonts/Saira.ttf": "font/ttf",
+    "contours/contour-a.svg": "image/svg+xml",
+    "contours/contour-b.svg": "image/svg+xml",
     "glightbox.min.js": "text/javascript",
     "glightbox.min.css": "text/css",
     "katex.min.js": "text/javascript",
@@ -121,8 +126,9 @@ def create_app(api):
             web.post(f"{BASE}/upload", api.upload, expect_handler=authenticated_expect),
             web.get(f"{BASE}/tasks/{{id}}", api.task_status),
             web.get(f"{BASE}/config", api.configuration),
-            web.get("/share/assets/{name:fonts/[^/]+|[^/]+}", asset),
+            web.get("/share/assets/{name:(?:fonts|contours)/[^/]+|[^/]+}", asset),
             web.get("/share/{key}", api.share),
+            web.get("/share/{key}/whiteboard", api.whiteboard),
             web.get("/share/{key}/pdf", api.pdf),
             web.get("/share/{key}/image/{page}", api.image),
         ]

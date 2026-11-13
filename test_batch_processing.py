@@ -3,12 +3,16 @@
 import asyncio
 import importlib.util
 import json
+import random
 import sys
 import tempfile
 import types
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
+
+from PIL import Image as PillowImage
 
 ROOT = Path(__file__).parent
 try:
@@ -60,6 +64,100 @@ def batch_pages(kwargs):
         page["page"]
         for page in json.loads(kwargs["prompt"].split("\n", 1)[1])["current_pages"]
     ]
+
+
+@unittest.skipUnless(fitz, "Install PyMuPDF for compression tests")
+class CompressionTests(unittest.TestCase):
+    def test_visual_compression_keeps_dimensions_and_reduces_mixed_page(self):
+        from PIL import ImageChops, ImageDraw, ImageStat
+
+        module = load_processor()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            randomizer = random.Random(42)
+            bitmap = PillowImage.new("RGB", (900, 600), "white")
+            draw = ImageDraw.Draw(bitmap)
+            for y in range(230, 580):
+                for x in range(30, 870):
+                    value = max(
+                        0, min(255, int(70 + x / 9 + y / 12 + randomizer.gauss(0, 8)))
+                    )
+                    bitmap.putpixel(
+                        (x, y), (value, min(255, value + 10), max(0, value - 10))
+                    )
+            draw.text(
+                (30, 30),
+                "HOMEWORK: Complete exercises 1-8. Show every step.",
+                fill="black",
+                font_size=28,
+            )
+            draw.line((30, 100, 870, 100), fill="black", width=2)
+            draw.line((30, 150, 870, 150), fill="blue", width=3)
+            draw.line((30, 190, 870, 190), fill="red", width=3)
+            source = BytesIO()
+            bitmap.save(source, format="PNG")
+            pdf = root / "mixed.pdf"
+            with fitz.open() as document:
+                page = document.new_page(width=600, height=400)
+                page.insert_image(page.rect, stream=source.getvalue())
+                original = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+                reference = PillowImage.frombytes(
+                    "RGB", (original.width, original.height), original.samples
+                )
+                png_bytes = original.tobytes("png")
+                document.save(pdf)
+            _, images = module.extract_pages(pdf, root / "images")
+            compressed = Path(images[0])
+            self.assertEqual(compressed.suffix, ".webp")
+            self.assertLess(compressed.stat().st_size, len(png_bytes) * 0.6)
+            with PillowImage.open(compressed) as result:
+                self.assertEqual(result.size, reference.size)
+                difference = ImageStat.Stat(
+                    ImageChops.difference(reference, result.convert("RGB"))
+                ).mean
+                self.assertLess(max(difference), 6)
+                # Text and fine lines are checked separately from the photograph area.
+                text_difference = ImageStat.Stat(
+                    ImageChops.difference(
+                        reference.crop((0, 0, 900, 220)),
+                        result.convert("RGB").crop((0, 0, 900, 220)),
+                    )
+                ).mean
+                self.assertLess(max(text_difference), 3)
+            print(
+                f"\nMixed whiteboard: PNG {len(png_bytes)} → WebP {compressed.stat().st_size} bytes; "
+                f"dimensions {reference.size}; mean channel error {difference}"
+            )
+
+    def test_failed_or_larger_encoding_preserves_original_png(self):
+        module = load_processor()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pdf = root / "board.pdf"
+            with fitz.open() as document:
+                page = document.new_page(width=200, height=120)
+                page.insert_text((20, 35), "Homework 1-4")
+                original = page.get_pixmap(
+                    matrix=fitz.Matrix(1.5, 1.5), alpha=False
+                ).tobytes("png")
+                document.save(pdf)
+
+            def oversized(_bitmap, output, **kwargs):
+                output.write(b"x" * (len(original) + 1))
+
+            for failure in (OSError("encoder unavailable"), oversized):
+                with patch.object(
+                    PillowImage.Image,
+                    "save",
+                    side_effect=failure if isinstance(failure, Exception) else None,
+                    autospec=True,
+                ) as save:
+                    if callable(failure):
+                        save.side_effect = failure
+                    _, images = module.extract_pages(pdf, root / "images")
+                output = Path(images[0])
+                self.assertEqual(output.suffix, ".png")
+                self.assertEqual(output.read_bytes(), original)
 
 
 class ModelJsonTests(unittest.TestCase):
@@ -375,6 +473,25 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("总结已截断", text)
         # The stored result keeps the complete summary for the web page.
         self.assertEqual(self.task["result"]["summary"], "总结" * 2000)
+
+    async def test_image_delivery_uses_webp_and_legacy_png_paths(self):
+        group = {"umo": "group", "homework": True, "send_homework_images": True}
+        self.task.update(
+            name="board.pdf",
+            shares={},
+            result={"homework_pages": [{"page": 1, "content": "work"}], "summary": ""},
+        )
+        self.context.send_message = AsyncMock()
+        with tempfile.TemporaryDirectory() as folder:
+            self.state.root = Path(folder)
+            directory = self.state.root / "images/task"
+            directory.mkdir(parents=True)
+            for extension in ("png", "webp"):
+                image = directory / f"1.{extension}"
+                image.write_bytes(b"fixture")
+                with patch.object(self.module, "matching_groups", return_value=[group]):
+                    await self.processor.broadcast(self.task, [group])
+                self.module.Image.fromFileSystem.assert_called_with(str(image))
 
     @unittest.skipUnless(fitz, "Install PyMuPDF for real extraction")
     async def test_real_nine_page_pdf(self):

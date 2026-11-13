@@ -9,7 +9,7 @@ from aiohttp.http_exceptions import BadHttpMessage
 
 from .classes import authenticated_class, class_credentials, matching_groups
 from .http_service import HttpService
-from .pdf_validation import MAX_PDF_BYTES, validate_pdf
+from .pdf_validation import MAX_PAGES, MAX_PDF_BYTES, validate_pdf
 from .state import DEFAULT_OPTIONS
 from .webui import SHARE_HEADERS, render_share
 
@@ -249,6 +249,51 @@ class HomeworkApi:
             headers=SHARE_HEADERS,
         )
 
+    async def whiteboard(self, request):
+        """Render the preview using the same image capability as direct images.
+
+        Args:
+            request: Request containing an opaque share key.
+
+        Returns:
+            Permission-scoped HTML for the whiteboard child page.
+
+        Raises:
+            web.HTTPNotFound: The share or its image capability is unavailable.
+        """
+        task, permissions = self.shared_task(request)
+        if permissions.get("images") is not True:
+            raise web.HTTPNotFound()
+        # Existing jobs already extracted all pages, including non-homework pages.
+        # Enumerate only bounded numeric filenames inside the task's safe directory.
+        try:
+            folder = self.state.file_path(f"images/{task['id']}")
+            descriptions = {
+                item["page"]: item["content"]
+                for item in task["result"]["homework_pages"]
+            }
+            pages = [
+                {"page": number, "content": descriptions.get(number, "")}
+                for number in range(1, MAX_PAGES + 1)
+                if any(
+                    (folder / f"{number}.{extension}").is_file()
+                    for extension in ("webp", "png")
+                )
+            ]
+        except (ValueError, KeyError) as exc:
+            raise web.HTTPNotFound() from exc
+        return web.Response(
+            text=render_share(
+                task,
+                permissions,
+                request.match_info["key"],
+                preview=True,
+                whiteboard_pages=pages,
+            ),
+            content_type="text/html",
+            headers=SHARE_HEADERS,
+        )
+
     async def pdf(self, request):
         task, permissions = self.shared_task(request)
         if permissions.get("pdf") is not True:
@@ -276,16 +321,22 @@ class HomeworkApi:
             or not page.isascii()
             or not page.isdecimal()
             or len(page) > 3
-            or int(page)
-            not in [item["page"] for item in task["result"]["homework_pages"]]
+            or not 1 <= int(page) <= MAX_PAGES
         ):
             raise web.HTTPNotFound()
         try:
             path = self.state.file_path(f"images/{task['id']}/{int(page)}.png")
+            webp = self.state.file_path(f"images/{task['id']}/{int(page)}.webp")
+            if webp.is_file():
+                path = webp
             if not path.is_file():
                 raise ValueError("Shared image is unavailable")
         except (ValueError, KeyError) as exc:
             raise web.HTTPNotFound() from exc
         return web.FileResponse(
-            path, headers={**SHARE_HEADERS, "Content-Type": "image/png"}
+            path,
+            headers={
+                **SHARE_HEADERS,
+                "Content-Type": "image/webp" if path.suffix == ".webp" else "image/png",
+            },
         )

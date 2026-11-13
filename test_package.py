@@ -15,7 +15,10 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT.parent))
 
-from astrbot_plugin_astrahomework.state import DEFAULT_OPTIONS, HomeworkState  # noqa: E402
+from astrbot_plugin_astrahomework.state import (  # noqa: E402
+    DEFAULT_OPTIONS,
+    HomeworkState,
+)
 
 
 class PackageIdentityTests(unittest.TestCase):

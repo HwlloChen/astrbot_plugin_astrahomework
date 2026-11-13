@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Reduce contour density with padded SVG tiles and staggered right/left rows; retain viewport coverage and parallax without aligning both sides.
+
+- Fix blank contour backgrounds near the page bottom by extending both layers beyond the viewport and repeating their masks vertically; verify long-document scroll coverage.
+
+- Keep whiteboard preview access in page navigation; remove repeated per-image links and the extra button beside 作业内容.
+
+- Rebuild the share WebUI with paper-and-ink styling, a single yellow accent, self-hosted Saira, system-controlled light/dark themes, responsive navigation and accessible controls.
+- Add `/share/{key}/whiteboard`: all extracted PDF pages, page selection, thumbnails, automatic fit/zoom, drag, touch pinch, keyboard controls, optional fullscreen and image retry. Image-enabled capabilities now include non-homework pages; PDF downloads remain separately gated. Preserve original page numbers.
+- Navigation mapping: 作业图片 → 作业内容; 今日总结 → 课堂总结; 原始白板 remains the PDF section. 白板预览 is a new child page; existing share, image and PDF URLs remain valid.
+- Use 今日白板作业 in the top brand and title, remove redundant descriptions and manual theme controls, and credit both GitHub projects in the reading-note footer.
+- Add two contour layers with scroll parallax, a lighter single-layer mobile layout and reduced-motion support; place controls below images on mobile and thumbnails beside images on desktop. Remove rotation/fit buttons and add swipe, wheel and double-click controls.
+- Compress future extracted images with WebP quality 92 / method 6 at unchanged raster dimensions; keep PNG if smaller or if encoding fails. Preserve existing PNGs and the original PDF.
+- Preserve server-rendered summaries and original images without JavaScript; bound image transformations and recover from image/fullscreen failures.
+- Add HTTP permission regressions and an optional real-browser suite with synthetic fixtures, desktop/mobile screenshots and bilingual guides.
+
 ## v1.0.5
 
 - Analyze page batches independently with at most three concurrent model calls, replacing the sequential cumulative-summary chain.

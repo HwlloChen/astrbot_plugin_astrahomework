@@ -109,16 +109,59 @@ $$x$$ (" onmouseover="bad)
         self.assertNotIn("unsafe-eval", csp)
         self.assertNotIn("https:", csp)
 
+    def test_whiteboard_preserves_original_page_numbers_and_escapes_text(self):
+        task = {
+            "name": '<img onerror="evil">',
+            "modified": "invalid date",
+            "result": {
+                "summary": "PRIVATE SUMMARY",
+                "homework_pages": [
+                    {"page": 3, "content": "<script>evil</script>"},
+                    {"page": 8, "content": "Second homework"},
+                ],
+            },
+        }
+        html = renderer.render_share(
+            task, {"images": True, "summary": True}, 'key"/&', preview=True
+        )
+        self.assertIn('id="board-viewer" hidden', html)
+        self.assertIn('id="page-8"', html)
+        self.assertIn("/share/key%22%2F%26/image/3", html)
+        self.assertNotIn("/image/1", html)
+        self.assertNotIn("PRIVATE SUMMARY", html)
+        self.assertNotIn("<script>evil", html)
+        self.assertIn("&lt;script&gt;evil", html)
+        self.assertNotIn("datetime=", html)
+        empty = renderer.render_share(
+            {"name": "empty.pdf", "result": {"homework_pages": []}},
+            {"images": True},
+            "key",
+            preview=True,
+        )
+        self.assertIn("暂无白板图片", empty)
+        self.assertNotIn('id="board-viewer"', empty)
+
 
 class AssetTests(unittest.IsolatedAsyncioTestCase):
     async def test_exact_asset_allowlist_and_css_fonts(self):
         app = web.Application()
-        app.router.add_get("/share/assets/{name:fonts/[^/]+|[^/]+}", service.asset)
+        app.router.add_get(
+            "/share/assets/{name:(?:fonts|contours)/[^/]+|[^/]+}", service.asset
+        )
         async with TestClient(TestServer(app)) as client:
             css = (service.ASSETS / "katex.min.css").read_text()
             fonts = set(re.findall(r"url\((fonts/[^)]+)\)", css))
             self.assertEqual(len(fonts), 60)
-            for name in ("katex.min.js", "katex.min.css", *fonts):
+            for name in (
+                "katex.min.js",
+                "katex.min.css",
+                "whiteboard.js",
+                "endfield.css",
+                "fonts/Saira.ttf",
+                "contours/contour-a.svg",
+                "contours/contour-b.svg",
+                *fonts,
+            ):
                 async with client.get("/share/assets/" + name) as response:
                     self.assertEqual(response.status, 200, name)
                     self.assertIn(

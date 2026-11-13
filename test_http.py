@@ -408,6 +408,41 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         async with self.client.get("/share/full-key/pdf") as response:
             self.assertEqual(response.status, 404)
 
+    async def test_whiteboard_child_page_requires_image_capability(self):
+        # Page 2 contains no homework but is part of the original PDF.
+        (self.state.root / "images/task/2.webp").write_bytes(b"RIFF-test-WEBP")
+        for key in ("pdf-key", "closed-key", "missing", "task"):
+            async with self.client.get(f"/share/{key}/whiteboard") as response:
+                self.assertEqual(response.status, 404, key)
+        for key in ("image-key", "full-key"):
+            async with self.client.get(f"/share/{key}/whiteboard") as response:
+                self.assertEqual(response.status, 200)
+                html = await response.text()
+                self.assertIn('id="board-stage"', html)
+                self.assertIn(f"/share/{key}/image/1", html)
+                self.assertIn(f"/share/{key}/image/2", html)
+                self.assertIn('value="2"', html)
+                self.assertNotIn('id="board-rotate"', html)
+                self.assertNotIn('id="board-fit"', html)
+                self.assertNotIn("PRIVATE SUMMARY", html)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertIn(
+                    "script-src 'self'", response.headers["Content-Security-Policy"]
+                )
+            async with self.client.head(f"/share/{key}/whiteboard") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(await response.read(), b"")
+        async with self.client.get("/share/image-key/image/2") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Content-Type"], "image/webp")
+        async with self.client.get("/share/pdf-key/image/2") as response:
+            self.assertEqual(response.status, 404)
+        async with self.client.get("/share/image-key") as response:
+            self.assertNotIn("/image/2", await response.text())
+        self.state.tasks["task"]["status"] = "queued"
+        async with self.client.get("/share/full-key/whiteboard") as response:
+            self.assertEqual(response.status, 404)
+
     async def test_traversal_missing_files_and_asset_allowlist(self):
         for path in (
             "/share/assets/api.py",

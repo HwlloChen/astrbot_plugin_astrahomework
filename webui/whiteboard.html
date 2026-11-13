@@ -1,0 +1,39 @@
+<section id="whiteboard" aria-labelledby="whiteboard-title">
+  <div class="section-heading">
+    <div><p class="eyebrow">// WHITEBOARD</p><h2 id="whiteboard-title">白板预览</h2></div>
+    <a class="ef-btn button secondary" href="/share/$key">返回作业详情 ↗</a>
+  </div>
+  <p class="reading-hint board-intro">完整浏览本次 PDF 的全部白板页面。</p>
+  <div class="board-workspace">
+    <div id="board-viewer" hidden>
+      <div class="board-toolbar" role="group" aria-label="白板预览控件">
+        <div class="tool-group page-tools">
+          <button type="button" class="ef-btn button secondary" id="board-prev" aria-label="上一页白板">←<span class="desktop-label"> 上一页</span></button>
+          <label class="sr-only" for="board-page">跳转到白板页码</label>
+          <select id="board-page">$options</select>
+          <button type="button" class="ef-btn button secondary" id="board-next" aria-label="下一页白板"><span class="desktop-label">下一页 </span>→</button>
+        </div>
+        <div class="tool-group zoom-tools">
+          <button type="button" class="ef-btn button secondary" id="board-out" aria-label="缩小白板">−</button>
+          <output id="board-zoom" aria-label="相对初始大小的缩放比例">100%</output>
+          <button type="button" class="ef-btn button secondary" id="board-in" aria-label="放大白板">＋</button>
+        </div>
+        <div class="tool-group file-tools">
+          <button type="button" class="ef-btn button secondary" id="board-fullscreen" hidden>全屏</button>
+          <a class="ef-btn button" id="board-original" href="$first_url" target="_blank" rel="noopener">打开原图 ↗</a>
+        </div>
+      </div>
+      <div id="board-stage" tabindex="0" role="region" aria-label="白板图片。滚轮缩放，拖动查看；加减键缩放，0 重置，左右键翻页" aria-describedby="board-help">
+        <img id="board-image" alt="$first_alt" draggable="false" decoding="async">
+        <p id="board-message" class="board-message" role="status">正在加载白板图片…</p>
+      </div>
+      <div class="board-caption"><p id="board-status" role="status" aria-live="polite"></p><button class="ef-btn button secondary" id="board-retry" type="button" hidden>重新加载</button></div>
+      <p id="board-description" class="board-description"></p>
+      <p id="board-help" class="reading-hint"><span class="desktop-help">滚轮缩放 / 拖动查看 / 双击还原 / ← → 翻页 / + − 缩放 / 0 还原</span><span class="touch-help">左右轻扫翻页 / 双指缩放 / 放大后拖动 / 双击放大或还原</span></p>
+    </div>
+    <div class="board-page-list">
+      <p class="eyebrow board-list-title">// ALL PAGES / 全部页面</p>
+      <div id="board-pages" class="board-pages">$pages</div>
+    </div>
+  </div>
+</section>

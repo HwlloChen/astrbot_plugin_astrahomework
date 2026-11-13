@@ -176,3 +176,40 @@
     }
   }));
 })();
+
+/* Move the two contour layers at different speeds while the reader scrolls. */
+(() => {
+  'use strict';
+  const body = document.body;
+  if (!body?.classList.contains('ef-contours') || !window.requestAnimationFrame) return;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let frame = null;
+  const draw = () => {
+    frame = null;
+    const height = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const progress = Math.max(0, Math.min(1, window.scrollY / height));
+    const distance = Math.min(180, window.innerHeight * .24);
+    body.style.setProperty('--contour-near-y', `${(-progress * distance).toFixed(2)}px`);
+    body.style.setProperty('--contour-far-y', `${(-progress * distance * .45).toFixed(2)}px`);
+  };
+  const schedule = () => {
+    if (!reducedMotion.matches && frame === null) frame = window.requestAnimationFrame(draw);
+  };
+  const syncMotion = () => {
+    window.removeEventListener('scroll', schedule);
+    if (frame !== null) window.cancelAnimationFrame(frame);
+    frame = null;
+    if (reducedMotion.matches) {
+      body.style.removeProperty('--contour-near-y');
+      body.style.removeProperty('--contour-far-y');
+    } else {
+      window.addEventListener('scroll', schedule, { passive: true });
+      schedule();
+    }
+  };
+  window.addEventListener('resize', schedule, { passive: true });
+  window.addEventListener('pageshow', schedule);
+  if (typeof window.ResizeObserver === 'function') new window.ResizeObserver(schedule).observe(body);
+  reducedMotion.addEventListener?.('change', syncMotion);
+  syncMotion();
+})();

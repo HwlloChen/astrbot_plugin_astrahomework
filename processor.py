@@ -3,8 +3,10 @@
 import asyncio
 import json
 import traceback
+from io import BytesIO
 
 import fitz
+from PIL import Image as PillowImage
 
 from astrbot.api import logger
 from astrbot.api.message_components import File, Image, Plain
@@ -18,7 +20,15 @@ ANALYSIS_BATCH_SIZE = 4
 
 
 def extract_pages(path, image_dir):
-    """Extract bounded text and raster images off the event loop."""
+    """Extract pages and choose smaller high-quality WebP or original PNG.
+
+    Args:
+        path: Validated PDF file to rasterize using the existing pixel bounds.
+        image_dir: Destination directory for numerically named page images.
+
+    Returns:
+        Page text and actual image paths in original document order.
+    """
     pages = []
     images = []
     with fitz.open(path) as document:
@@ -30,7 +40,25 @@ def extract_pages(path, image_dir):
             scale = min(
                 1.5, (MAX_PAGE_PIXELS / (page.rect.width * page.rect.height)) ** 0.5
             )
-            page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False).save(image)
+            pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+            original = pixmap.tobytes("png")
+            # Preserve raster dimensions; high-quality WebP may change pixel values.
+            # Never replace a PNG with a larger encoding or fail a job on compression.
+            try:
+                with PillowImage.frombytes(
+                    "RGB", (pixmap.width, pixmap.height), pixmap.samples
+                ) as bitmap:
+                    optimized = BytesIO()
+                    bitmap.save(optimized, format="WEBP", quality=92, method=6)
+                if optimized.tell() < len(original):
+                    original = optimized.getvalue()
+                    image = image.with_suffix(".webp")
+            except (OSError, ValueError, KeyError) as exc:
+                logger.warning(
+                    "Whiteboard compression failed; preserving PNG: %s",
+                    type(exc).__name__,
+                )
+            image.write_bytes(original)
             images.append(str(image))
     return pages, images
 
@@ -365,6 +393,8 @@ class HomeworkProcessor:
                             / task["id"]
                             / f"{item['page']}.png"
                         )
+                        if path.with_suffix(".webp").is_file():
+                            path = path.with_suffix(".webp")
                         await self.context.send_message(
                             session, MessageChain([Image.fromFileSystem(str(path))])
                         )

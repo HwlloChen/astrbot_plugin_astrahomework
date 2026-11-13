@@ -1,3 +1,4 @@
 PyMuPDF>=1.26.0
 markdown-it-py>=3.0
 mdit-py-plugins>=0.4
+Pillow>=10.0
