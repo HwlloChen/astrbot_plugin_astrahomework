@@ -31,20 +31,23 @@ SHARE_HEADERS = {
     "Cache-Control": "no-store",
     "X-Robots-Tag": "noindex, nofollow, noarchive",
     "Content-Security-Policy": (
-        "default-src 'none'; img-src 'self'; script-src 'self'; font-src 'self'; "
+        "default-src 'none'; connect-src 'self'; img-src 'self'; script-src 'self'; font-src 'self'; "
         "style-src 'self'; style-src-attr 'unsafe-inline'; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
 }
 
 
-def render_share(task, permissions, key, *, preview=False, whiteboard_pages=None):
+def render_share(
+    task, permissions, key, *, preview=False, whiteboard_pages=None, ticket=""
+):
     """Render permission-scoped homework or its whiteboard child page.
 
     Args:
         task: Completed task containing untrusted model text.
         permissions: Independent image, summary and PDF capabilities.
         key: Opaque capability used only in app-owned resource URLs.
+        ticket: One-time page load nonce.
         preview: Whether to render the whiteboard child page.
         whiteboard_pages: All extracted pages available to the preview.
 
@@ -180,6 +183,7 @@ def render_share(task, permissions, key, *, preview=False, whiteboard_pages=None
     )
     return TEMPLATE.substitute(
         title="今日白板作业",
+        ticket=escape(ticket, quote=True),
         body_class="preview-page" if preview else "homework-page",
         eyebrow="WHITEBOARD PREVIEW" if preview else "CLASS HOMEWORK",
         name=escape(task["name"]),

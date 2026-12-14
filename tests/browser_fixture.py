@@ -50,7 +50,7 @@ async def main():
             page.get_pixmap().save(image_dir / f"{number}.png")
         # Exercise real WebP decoding alongside legacy PNGs through HTTP.
         with Image.open(image_dir / "2.png") as bitmap:
-            bitmap.save(image_dir / "2.webp", format="WEBP", quality=92, method=6)
+            bitmap.save(image_dir / "2.webp", format="WEBP", quality=95, method=6)
         (image_dir / "2.png").unlink()
         document.save(state.root / "board.pdf")
         document.close()
@@ -87,6 +87,7 @@ async def main():
         config = {
             "classes": [{"class_name": "Browser fixture", "token": "fixture-secret"}]
         }
+        state.save()
         api = HomeworkApi(state, None, config)
         runner = web.AppRunner(create_app(api))
         await runner.setup()

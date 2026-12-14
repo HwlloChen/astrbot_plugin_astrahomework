@@ -3,7 +3,9 @@
 import asyncio
 import logging
 import secrets
+from collections import OrderedDict
 from datetime import datetime
+from time import monotonic
 
 from aiohttp import web
 from aiohttp.http_exceptions import BadHttpMessage
@@ -34,8 +36,10 @@ class HomeworkApi:
         self.state = state
         self.process = process
         self.config = config
-        self.jobs = set()
+        self.jobs = {}
+        self.pending_opens = OrderedDict()
         self.running = set()
+        self.deleting = set()
         self.stopping = False
         self.logger = logging.getLogger(__name__)
         self.http = HttpService(self)
@@ -82,7 +86,7 @@ class HomeworkApi:
         """Drain HTTP handlers before cancelling a stable snapshot of queued work."""
         self.stopping = True
         await self.http.stop()
-        jobs = tuple(self.jobs)
+        jobs = tuple(self.jobs.values())
         for job in jobs:
             job.cancel()
         if jobs:
@@ -214,8 +218,13 @@ class HomeworkApi:
     def enqueue(self, key):
         """Schedule a persisted upload or a manual retry."""
         job = asyncio.create_task(self.run_job(key))
-        self.jobs.add(job)
-        job.add_done_callback(self.jobs.discard)
+        self.jobs[key] = job
+
+        def finished(done):
+            if self.jobs.get(key) is done:
+                del self.jobs[key]
+
+        job.add_done_callback(finished)
 
     async def task_status(self, request):
         """Return status plus coarse progress for the owning class only.
@@ -266,11 +275,37 @@ class HomeworkApi:
 
     async def share(self, request):
         task, permissions = self.shared_task(request)
+        ticket = ""
+        if request.method == "GET":
+            ticket = secrets.token_urlsafe(18)
+            self.pending_opens[ticket] = (
+                request.match_info["key"],
+                task["id"],
+                monotonic() + 1800,
+            )
+            if len(self.pending_opens) > 8192:
+                self.pending_opens.popitem(last=False)
         return web.Response(
-            text=render_share(task, permissions, request.match_info["key"]),
+            text=render_share(
+                task, permissions, request.match_info["key"], ticket=ticket
+            ),
             content_type="text/html",
             headers=SHARE_HEADERS,
         )
+
+    async def opened(self, request):
+        """Accept one visible page-load report per issued HTML document."""
+        key = request.match_info["key"]
+        ticket = request.headers.get("X-Page-Open", "")
+        entry = self.pending_opens.get(ticket)
+        if not entry or entry[0] != key or entry[2] < monotonic():
+            raise web.HTTPNotFound()
+        task, _ = self.shared_task(request)
+        if task["id"] != entry[1]:
+            raise web.HTTPNotFound()
+        del self.pending_opens[ticket]
+        self.state.record_open(task["id"])
+        return web.Response(status=204)
 
     async def whiteboard(self, request):
         """Render the preview using the same image capability as direct images.

@@ -8,6 +8,8 @@ Enable `ai_query` per subscribed group with a valid class to use [query_group_ho
 
 ## Dashboard and upgrade
 
+**班级统计** shows daily opens and per-class task lists over 7, 30 or 90 days. Allow POST requests to `/share/{key}/opened` through the reverse proxy. **详情 → 删除任务** permanently removes the task, its counters, local files and any matching legacy snapshot entry.
+
 Open **扩展功能 → 白板作业管理** in AstrBot to inspect jobs, retry failures, revoke links and edit subscriptions. See the [Chinese guide](docs/zh/webui.md) or [English guide](docs/en/webui.md).
 
 On first load the plugin imports the original state.json into homework.sqlite3 transactionally. Keep the full data directory and native config together when backing up. The original JSON is a pre-upgrade snapshot only. Restoring it alone loses later changes and can reactivate revoked links.
@@ -114,7 +116,7 @@ No trailing URI on `proxy_pass`: preserve both full API and share/assets paths. 
 
 ### Image preprocessing
 
-After rasterizing each page with the existing resolution/pixel bounds, extraction tries WebP at quality 92 and method 6 without changing image dimensions. This is visually lossless **lossy** encoding, not pixel-exact compression. Only smaller outputs replace PNG; encoder failure or larger outputs retain PNG. New jobs use the actual PNG/WebP path for model input and image delivery; existing PNGs remain readable. The original PDF is retained. See the [compression explanation](docs/en/webui.md#image-compression) for tradeoffs and a measured fixture example. Install the updated requirements (including Pillow) before reloading.
+After rasterizing each page with the existing resolution/pixel bounds, extraction tries WebP at quality 95 and method 6 without changing image dimensions. This is visually lossless **lossy** encoding, not pixel-exact compression. Only smaller outputs replace PNG; encoder failure or larger outputs retain PNG. New jobs use the actual PNG/WebP path for model input and image delivery; existing PNGs remain readable. The original PDF is retained. See the [compression explanation](docs/en/webui.md#image-compression) for tradeoffs and a measured fixture example. Install the updated requirements (including Pillow) before reloading.
 
 ### Separate share WebUI
 

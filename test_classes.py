@@ -323,6 +323,7 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
             {**CONFIG, "groups": [{"umo": "group", "class_name": "A", "enabled": True}]}
         )
         plugin.api.running = set()
+        plugin.api.deleting = set()
         plugin.state.tasks["job"] = {
             "id": "job",
             "status": "failed",

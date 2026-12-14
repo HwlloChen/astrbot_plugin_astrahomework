@@ -50,7 +50,7 @@ def extract_pages(path, image_dir):
                     "RGB", (pixmap.width, pixmap.height), pixmap.samples
                 ) as bitmap:
                     optimized = BytesIO()
-                    bitmap.save(optimized, format="WEBP", quality=92, method=6)
+                    bitmap.save(optimized, format="WEBP", quality=95, method=6)
                 if optimized.tell() < len(original):
                     original = optimized.getvalue()
                     image = image.with_suffix(".webp")

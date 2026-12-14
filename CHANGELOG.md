@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add daily page opens and per-class trends under 班级统计. Add confirmed task deletion in 详情, including active work, local resources and counters.
+- Raise WebP quality from 92 to 95 for new extractions.
+
 - Add the opt-in query_group_homework tool for group-scoped history, status, original share links and optional classroom summaries.
 
 - Add 扩展功能 → 白板作业管理 for task search, results, manual retries, link revocation and group settings. Existing dashboard settings remain available.
@@ -19,7 +22,7 @@
 - Navigation mapping: 作业图片 → 作业内容; 今日总结 → 课堂总结; 原始白板 remains the PDF section. 白板预览 is a new child page; existing share, image and PDF URLs remain valid.
 - Use 今日白板作业 in the top brand and title, remove redundant descriptions and manual theme controls, and credit both GitHub projects in the reading-note footer.
 - Add two contour layers with scroll parallax, a lighter single-layer mobile layout and reduced-motion support; place controls below images on mobile and thumbnails beside images on desktop. Remove rotation/fit buttons and add swipe, wheel and double-click controls.
-- Compress future extracted images with WebP quality 92 / method 6 at unchanged raster dimensions; keep PNG if smaller or if encoding fails. Preserve existing PNGs and the original PDF.
+- Compress future extracted images with WebP quality 95 / method 6 at unchanged raster dimensions; keep PNG if smaller or if encoding fails. Preserve existing PNGs and the original PDF.
 - Preserve server-rendered summaries and original images without JavaScript; bound image transformations and recover from image/fullscreen failures.
 - Add HTTP permission regressions and an optional real-browser suite with synthetic fixtures, desktop/mobile screenshots and bilingual guides.
 

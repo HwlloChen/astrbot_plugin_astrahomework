@@ -213,3 +213,18 @@
   reducedMotion.addEventListener?.('change', syncMotion);
   syncMotion();
 })();
+
+if (document.body?.dataset?.open) {
+  window.addEventListener('load', () => {
+    const report = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', report);
+      fetch(location.pathname + '/opened', {
+        method: 'POST', headers: { 'X-Page-Open': document.body.dataset.open },
+        credentials: 'omit', keepalive: true
+      }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', report);
+    report();
+  }, { once: true });
+}

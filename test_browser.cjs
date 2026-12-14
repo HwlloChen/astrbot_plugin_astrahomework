@@ -35,7 +35,9 @@ const path = require('node:path');
         await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width, height: 900 });
         for (const route of ['', '/whiteboard']) {
+          const opened = !route && page.waitForResponse(response => response.url().endsWith('/full-key/opened'), {timeout: 5000});
           await page.goto(`${base}/share/full-key${route}`);
+          if (opened) assert.equal((await opened).status(), 204);
           await page.evaluate(() => document.fonts.ready);
           if (route) await page.waitForFunction(() => document.querySelector('#board-stage').getAttribute('aria-busy') === 'false');
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `Overflow ${width} ${theme} ${route}`);

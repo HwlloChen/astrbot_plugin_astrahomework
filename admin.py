@@ -1,5 +1,7 @@
 """Dashboard-only operations for the AstrBot plugin view."""
 
+import asyncio
+
 from .classes import class_credentials, matching_groups
 from .state import DEFAULT_OPTIONS
 
@@ -45,6 +47,16 @@ def register_admin(context, plugin):
         status = query.get("status", "")
         search = query.get("q", "").strip().casefold()
         name = query.get("class_name", "")
+        days = query.get("days", 0, type=int)
+        stats = None
+        if days in (7, 30, 90):
+            classes = set(class_credentials(plugin.config))
+            classes.update(
+                t["class_name"]
+                for t in tasks.values()
+                if isinstance(t.get("class_name"), str) and t["class_name"]
+            )
+            stats = plugin.state.statistics(days, sorted(classes))
         rows = []
         counts = {"queued": 0, "processing": 0, "completed": 0, "failed": 0}
         for key, t in reversed(tasks.items()):
@@ -78,11 +90,14 @@ def register_admin(context, plugin):
                 )
             }
             item.update(
+                opens=stats["tasks"].get(key, 0) if stats else None,
                 id=key,
                 links=len(t.get("shares") or {}),
                 errors=len(t.get("delivery_errors") or []),
             )
             items.append(item)
+        if stats:
+            stats.pop("tasks")
         groups = [
             {
                 k: g.get(k, DEFAULT_OPTIONS.get(k))
@@ -99,6 +114,7 @@ def register_admin(context, plugin):
         ]
         return json_response(
             {
+                "stats": stats,
                 "items": items,
                 "total": len(rows),
                 "counts": counts,
@@ -177,6 +193,26 @@ async def apply_change(plugin, body):
     task = plugin.state.tasks.get(key) if isinstance(key, str) else None
     if not task:
         raise ValueError("任务不存在")
+    if action == "delete":
+        if key in plugin.api.deleting:
+            raise ValueError("正在删除该任务")
+        plugin.api.deleting.add(key)
+        try:
+            job = plugin.api.jobs.get(key)
+            if job and not job.done():
+                job.cancel()
+                await asyncio.gather(job, return_exceptions=True)
+            plugin.state.delete_task(key)
+            for ticket, entry in list(plugin.api.pending_opens.items()):
+                if entry[1] == key:
+                    del plugin.api.pending_opens[ticket]
+        except OSError as exc:
+            raise ValueError("清理文件失败，请检查权限并重试") from exc
+        finally:
+            plugin.api.deleting.discard(key)
+        return
+    if key in plugin.api.deleting:
+        raise ValueError("正在删除该任务")
     before = task.copy()
     if action == "retry" and task.get("status") == "failed":
         recipients = matching_groups(plugin.config, task.get("class_name"))

@@ -1,5 +1,14 @@
 # Homework share WebUI
 
+## Class statistics and deletion
+
+Open **班级统计 → 查看班级** for daily trends and per-task opens over 7, 30 or 90 days. Use the slider to inspect individual dates. A loaded, visible homework document reports once to `POST /share/{key}/opened`. Refreshes count again. Preview, PDF and image requests do not count. Daily totals use server dates and store no visitor IDs. Disabled scripts and blocked reports are excluded. Earlier visits cannot be reconstructed.
+
+Confirm **处理记录 → 详情 → 删除任务** to cancel work and remove the local PDF, images, results, shares, daily counters and legacy snapshot entry. Previously sent messages and external backups remain.
+
+![Class statistics](../images/stats-1440.png)
+![Mobile statistics](../images/stats-390.png)
+
 ## Group homework tool
 
 In **白板作业管理 → 群订阅 → 编辑**, bind a valid class, enable the subscription and turn on **允许群内 AI 查询本群历史作业**. The default is off. The model must support tools and AstrBot must allow `query_group_homework`. Administrators can check the switch with `/homework status`.
@@ -41,13 +50,13 @@ Zoom ranges from 100% to 600% relative to initial fit. Rotation and fit buttons 
 
 ## Image compression
 
-Future PDF extraction encodes the existing raster into high-quality lossy WebP using Pillow (`quality=92`, `method=6`), preserving its exact width and height. The existing PDF rendering pixel limit still applies; compression adds no downsampling.
+Future PDF extraction encodes the existing raster into high-quality lossy WebP using Pillow (`quality=95`, `method=6`), preserving its exact width and height. The existing PDF rendering pixel limit still applies; compression adds no downsampling.
 
 PNG lossless encoding must reproduce every pixel. WebP can instead predict image blocks, compress color information and quantize less noticeable details before entropy coding. This is described as **visually lossless**, not mathematically lossless: small text, color and high-contrast edges may change, and imperceptibility is not guaranteed at every magnification.
 
 WebP is adopted only when smaller than the original PNG; encoder errors or larger outputs preserve PNG. Storage, model inputs and group image delivery support both extensions, and HTTP responses use the correct MIME type. Existing PNGs remain readable and are not recompressed automatically. The original PDF remains available for checking details.
 
-A synthetic mixed page containing text, colored fine lines and photograph-like texture measured 282,300 bytes as PNG and 77,672 bytes as WebP, a 72.5% reduction at unchanged 900×600 dimensions. This is a fixture result, not a guaranteed compression ratio. Regressions check dimensions, size, whole-image/text-region pixel error and PNG fallback.
+A synthetic mixed page containing text, colored fine lines and photograph-like texture measured 282,300 bytes as PNG and 100,874 bytes as WebP, a 64.3% reduction at unchanged 900×600 dimensions. This is a fixture result, not a guaranteed compression ratio. Regressions check dimensions, size, whole-image/text-region pixel error and PNG fallback.
 
 ## Background and attribution
 

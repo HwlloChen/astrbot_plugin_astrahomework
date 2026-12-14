@@ -128,6 +128,7 @@ def create_app(api):
             web.get(f"{BASE}/config", api.configuration),
             web.get("/share/assets/{name:(?:fonts|contours)/[^/]+|[^/]+}", asset),
             web.get("/share/{key}", api.share),
+            web.post("/share/{key}/opened", api.opened),
             web.get("/share/{key}/whiteboard", api.whiteboard),
             web.get("/share/{key}/pdf", api.pdf),
             web.get("/share/{key}/image/{page}", api.image),

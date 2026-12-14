@@ -209,6 +209,56 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
             + "\r\n"
         ).encode()
 
+    async def test_count_once_then_delete_every_resource(self):
+        from types import SimpleNamespace
+
+        from astrbot_plugin_astrahomework.admin import apply_change
+
+        self.state.save()
+        url = "/share/full-key"
+        html = await (await self.client.get(url)).text()
+        ticket = html.split('data-open="')[1].split('"')[0]
+        headers = {"X-Page-Open": ticket}
+        self.assertEqual(self.state.statistics(7, [])["tasks"], {})
+        for expected in (204, 404):
+            self.assertEqual(
+                (await self.client.post(url + "/opened", headers=headers)).status,
+                expected,
+            )
+        stats = self.state.statistics(7, ["Class A", "Class B"])
+        self.assertEqual(stats["classes"]["Class A"], [0] * 6 + [1])
+        self.assertEqual(sum(stats["classes"]["Class B"]), 0)
+        plugin = SimpleNamespace(state=self.state, api=self.api)
+        await apply_change(plugin, {"action": "delete", "id": "task"})
+        self.assertFalse((self.state.root / "files/board.pdf").exists())
+        self.assertFalse((self.state.root / "images/task").exists())
+        self.assertEqual((await self.client.get(url)).status, 404)
+        restored = type(self.state)(self.state.root)
+        self.assertNotIn("task", restored.tasks)
+        self.assertEqual(restored.statistics(7, [])["tasks"], {})
+
+    async def test_delete_running_job_drains_worker(self):
+        from types import SimpleNamespace
+
+        from astrbot_plugin_astrahomework.admin import apply_change
+
+        entered = asyncio.Event()
+
+        async def worker(key):
+            entered.set()
+            await asyncio.Event().wait()
+
+        self.api.process = worker
+        self.api.enqueue("task")
+        await entered.wait()
+        await apply_change(
+            SimpleNamespace(state=self.state, api=self.api),
+            {"action": "delete", "id": "task"},
+        )
+        self.assertFalse(self.api.running)
+        self.assertFalse(self.api.jobs)
+        self.assertNotIn("task", self.state.tasks)
+
     async def test_auth_and_read_only_management(self):
         for endpoint in ("health", "config", "tasks/task", "upload"):
             method = "POST" if endpoint == "upload" else "GET"
