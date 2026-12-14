@@ -1,6 +1,16 @@
 # astrbot_plugin_astrahomework / 班级白板作业
 
-Upload a whiteboard PDF, analyze it in configurable sequential multimodal LLM batches (default four images), and send homework/summary to subscribed groups. The plugin targets AstrBot v4.28.2 with `Context.llm_generate`, Python 3.14, and the dependencies in `requirements.txt` (PyMuPDF, Pillow, markdown-it-py and mdit-py-plugins). It uses AstrBot's aiohttp dependency.
+Upload a whiteboard PDF, analyze it in configurable concurrent multimodal LLM batches (default four images), and send homework/summary to subscribed groups. The plugin targets AstrBot v4.28.2 with `Context.llm_generate`, Python 3.14, and the dependencies in `requirements.txt` (PyMuPDF, Pillow, markdown-it-py and mdit-py-plugins). It uses AstrBot's aiohttp dependency.
+
+## Group AI queries
+
+Enable `ai_query` per subscribed group with a valid class to use [query_group_homework](docs/en/webui.md#group-homework-tool). Default off. Requests use the current conversation and reuse only that group’s own share links.
+
+## Dashboard and upgrade
+
+Open **扩展功能 → 白板作业管理** in AstrBot to inspect jobs, retry failures, revoke links and edit subscriptions. See the [Chinese guide](docs/zh/webui.md) or [English guide](docs/en/webui.md).
+
+On first load the plugin imports the original state.json into homework.sqlite3 transactionally. Keep the full data directory and native config together when backing up. The original JSON is a pre-upgrade snapshot only. Restoring it alone loses later changes and can reactivate revoked links.
 
 ## Setup in AstrBot
 
@@ -21,7 +31,7 @@ Before first loading the renamed plugin:
 
 1. Stop the plugin (preferably stop AstrBot) and back up its existing configuration and entire plugin data directory outside the installation. Do not run both installations together: they share the listener port and group commands.
 2. Move `data/config/astrahomework_config.json` (or the configuration JSON belonging to an earlier installation name) to `data/config/astrbot_plugin_astrahomework_config.json`, preserving all values, class names/tokens and group settings. If the destination already exists, back it up and reconcile it manually; do not silently overwrite either configuration.
-3. Move `data/plugin_data/astrahomework/` (or the **entire** data directory belonging to an earlier installation name) to `data/plugin_data/astrbot_plugin_astrahomework/`, including `state.json`, `files/` and `images/`, preserving their relative paths. Do not copy only `state.json` or merge task directories blindly. This retains task IDs and class/share identities; interrupted tasks still fail on restart as before.
+3. Move `data/plugin_data/astrahomework/` (or the **entire** data directory belonging to an earlier installation name) to `data/plugin_data/astrbot_plugin_astrahomework/`, including `homework.sqlite3` when present, `state.json`, `files/` and `images/`, preserving their relative paths. Do not copy only `state.json` or merge task directories blindly. This retains task IDs and class/share identities; interrupted tasks still fail on restart as before.
 4. Rename `data/plugins/astrahomework/` to `data/plugins/astrbot_plugin_astrahomework/` (or remove the previous installation and install the new directory/package), then start AstrBot and verify the configuration and stored tasks before accepting uploads. Loading before migration would create separate empty config/state rather than discover the previous location.
 5. Reverse-proxy API locations to `/api/plugin/astrahomework` (append `/health`, `/upload`, `/tasks/{id}` or `/config` as needed). The HTTP prefix is deliberately **independent of the plugin ID** so that already-deployed Android clients keep working; only the plugin ID, import package, installation directory, ZIP root, AstrBot config file and data directory use `astrbot_plugin_astrahomework`. Existing class tokens remain valid. `/share/` paths are unchanged when the public origin and migrated state/files remain the same.
 

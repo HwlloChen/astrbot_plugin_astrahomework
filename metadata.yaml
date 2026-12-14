@@ -3,3 +3,8 @@ display_name: 班级白板作业
 desc: 上传并分析白板 PDF，向订阅的班级群推送作业及总结。
 version: v1.0.5
 author: etaris
+views:
+  - name: manage
+    target: plugin_page
+    title: 白板作业管理
+    icon: views/manage/icon.svg

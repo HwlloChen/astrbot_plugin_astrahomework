@@ -160,7 +160,9 @@ class DeliveryErrorTests(unittest.IsolatedAsyncioTestCase):
 
         self.plugin.processor.analyze.side_effect = analyze
         snapshots = []
-        self.plugin.state.save.side_effect = lambda: snapshots.append(dict(self.task))
+        self.plugin.state.save.side_effect = lambda key: snapshots.append(
+            dict(self.task)
+        )
         await self.plugin._process("task-id")
         self.assertIn(
             "output parsing, batch 2/3, pages 5-8: ValueError", self.task["error"]

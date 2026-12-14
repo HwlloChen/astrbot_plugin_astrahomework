@@ -356,6 +356,38 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 parse(payload, 1)
 
+    async def test_extra_brace_and_ambiguous_response_retry_only_affected_pages(self):
+        calls = []
+
+        async def generate(**kwargs):
+            if not kwargs["image_urls"]:
+                return response([], "merged")
+            start = batch_pages(kwargs)[0]
+            calls.append(start)
+            if start == 1:
+                return response([1])
+            text = response([7], r"$\frac{1}{2}$").completion_text
+            if calls.count(5) == 1:
+                return Mock(completion_text=text + text)
+            return Mock(completion_text="```json\n" + text + "\n}\n```")
+
+        self.context.llm_generate.side_effect = generate
+        result = await self.analyze(7)
+        self.assertEqual([x["page"] for x in result["homework_pages"]], [1, 7])
+        self.assertCountEqual(calls, [1, 5, 5])
+
+    def test_malformed_and_duplicate_output(self):
+        load = self.module.load_model_json
+        self.assertEqual(load('{"summary":"a\nb",}'), {"summary": "a\nb"})
+        for raw in (
+            '{"summary":"a","summary":"b"}',
+            '{"summary":"a"} garbage',
+            '{"summary":"a"',
+            None,
+        ):
+            with self.assertRaises(ValueError):
+                load(raw)
+
     async def test_invalid_batch_stops_all_siblings(self):
         bad = '{"homework_pages":[{"page":5,"content":null}],"summary":"x"}'
 
@@ -385,8 +417,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             response([], "b"),
             Mock(completion_text='{"homework_pages":[]}'),
         ]
-        with self.assertRaisesRegex(ValueError, "invalid summary"):
-            await self.analyze(5)
+        self.assertEqual((await self.analyze(5))["summary"], "a\n\nb")
 
     async def test_provider_fallback_resolved_once_for_all_batches(self):
         self.processor.config = {"provider_id": " "}

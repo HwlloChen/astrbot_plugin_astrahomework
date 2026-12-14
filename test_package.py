@@ -96,6 +96,32 @@ class StateTests(unittest.TestCase):
                 with self.subTest(path=unsafe), self.assertRaises(ValueError):
                     state.file_path(unsafe)
 
+    def test_sqlite_import_is_atomic_and_does_not_resurrect_revoked_links(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            legacy = root / "state.json"
+            legacy.write_text('{"tasks":{"broken":false}}')
+            with self.assertRaises(ValueError):
+                HomeworkState(root)
+            original = json.dumps(
+                {
+                    "tasks": {
+                        "id": {
+                            "status": "completed",
+                            "shares": {"secret": {"pdf": True}},
+                            "result": {"summary": "ok"},
+                        }
+                    }
+                }
+            )
+            legacy.write_text(original)
+            state = HomeworkState(root)
+            self.assertTrue(state.tasks["id"]["shares"]["secret"]["pdf"])
+            state.tasks["id"]["shares"] = {}
+            state.save("id")
+            self.assertEqual(HomeworkState(root).tasks["id"]["shares"], {})
+            self.assertEqual(legacy.read_text(), original)
+
     def test_legacy_subscriptions_survive_until_config_migration(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

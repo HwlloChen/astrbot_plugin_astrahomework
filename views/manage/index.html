@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>白板作业管理</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <small>// ASTRA HOMEWORK</small>
+          <h1>白板作业管理</h1>
+        </div>
+        <button id="refresh">↻ 刷新</button>
+      </header>
+      <section id="metrics" aria-label="任务统计"></section>
+      <nav>
+        <button id="tasks" aria-pressed="true">处理记录</button
+        ><button id="groups" aria-pressed="false">群订阅</button>
+      </nav>
+      <form id="filters">
+        <input
+          id="q"
+          type="search"
+          placeholder="搜索文件、班级或任务 ID"
+          aria-label="搜索任务"
+        /><select id="className" aria-label="班级">
+          <option value="">全部班级</option></select
+        ><select id="status" aria-label="状态">
+          <option value="">全部状态</option></select
+        ><button>查询</button>
+      </form>
+      <p id="note" role="status">连接 AstrBot…</p>
+      <section id="rows"></section>
+      <footer>
+        <span id="count"></span><button id="prev">上一页</button
+        ><button id="next">下一页</button>
+      </footer>
+      <dialog>
+        <header>
+          <h2 id="title"></h2>
+          <button id="close">关闭</button>
+        </header>
+        <section id="detail"></section>
+        <p id="error" role="alert"></p>
+      </dialog>
+    </main>
+  </body>
+</html>

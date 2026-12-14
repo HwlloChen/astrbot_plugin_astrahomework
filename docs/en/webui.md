@@ -1,5 +1,25 @@
 # Homework share WebUI
 
+## Group homework tool
+
+In **白板作业管理 → 群订阅 → 编辑**, bind a valid class, enable the subscription and turn on **允许群内 AI 查询本群历史作业**. The default is off. The model must support tools and AstrBot must allow `query_group_homework`. Administrators can check the switch with `/homework status`.
+
+The tool takes `limit` (1–20, default 5), inclusive local ISO dates or datetimes `start` and `end` (default last seven calendar days), or a single `board_id` from the list. Time uses upload time or legacy file modification time. Homework text is capped at 2,000 characters per list entry and 20,000 in detail, with a truncation flag. Only explicit detail requests with `include_summary=true` include shared notes.
+
+The caller cannot select a group or class. Completed tasks require the current group's own share. Pending and failed tasks require recorded recipient membership. Unattributed legacy records are skipped. Existing bearer links retain their original access, including classroom notes where enabled. Direct links are null without a public URL or corresponding permission.
+
+## Management and migration
+
+Open **扩展功能 → 白板作业管理** or the view in AstrBot plugin details. Existing settings still manage credentials and providers.
+
+- **处理记录** filters tasks by file, class, ID and status. Active lists refresh every four seconds. Inspect results and delivery failures, retry failed PDFs with current group delivery settings or permanently revoke all links for a task.
+- **群订阅** assigns registered groups to classes and edits delivery switches. Register a new group with `/homework subscribe`.
+- The plugin logs accepted uploads and processing outcomes. It repairs redundant closing delimiters and trailing commas, retries invalid batches, timeouts and connection failures up to twice, and withholds incomplete results. Failed consolidation falls back to ordered notes within 20,000 characters.
+- Stop the plugin and back up the whole data directory and configuration. On first load, one SQLite transaction imports tasks, shares and subscriptions from `state.json` into `homework.sqlite3`. If import fails, correct the source and reload. The old JSON remains a historical snapshot. Removing the database can restore stale links. PDFs and images stay in place. Retry interrupted tasks manually.
+
+![Desktop management](../images/manage-1440.png)
+![Mobile management](../images/manage-390.png)
+
 Open a group's share link to read its homework, summary and original PDF, according to that link's independent capabilities. Desktop navigation appears in a sidebar; mobile navigation wraps at the top. Light and dark themes follow the system exclusively, including live preference changes. There is no manual switch, and preferences stored by older versions do not override the system.
 
 | Previous entry | Current entry |

@@ -8,6 +8,7 @@ import json
 import sys
 import types
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -118,6 +119,7 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
         event = types.ModuleType("astrbot.api.event")
         event.AstrMessageEvent = Mock
         event.filter = types.SimpleNamespace(
+            llm_tool=decorator,
             command_group=decorator,
             permission_type=decorator,
             PermissionType=types.SimpleNamespace(ADMIN="admin"),
@@ -174,6 +176,195 @@ class PluginTests(unittest.IsolatedAsyncioTestCase):
             broadcast=AsyncMock(return_value=[]),
         )
         return plugin
+
+    async def test_history_is_scoped_to_group_class_and_existing_share(self):
+        group = {
+            "umo": "p:GroupMessage:1",
+            "group_id": "1",
+            "class_name": "A",
+            "enabled": True,
+            "ai_query": True,
+        }
+        plugin = self.plugin(
+            {**CONFIG, "groups": [group], "public_url": "https://school.test/"}
+        )
+        event = Mock(unified_msg_origin=group["umo"])
+        event.get_group_id.return_value = "1"
+        event.is_private_chat.return_value = False
+        task = {
+            "class_name": "A",
+            "modified": "2026-11-01T23:59:59",
+            "status": "completed",
+            "shares": {
+                "other": {"umo": "other", "pdf": True},
+                "mine": {
+                    "umo": group["umo"],
+                    "images": True,
+                    "pdf": True,
+                    "summary": True,
+                },
+            },
+            "result": {
+                "summary": "notes",
+                "homework_pages": [{"page": 7, "content": "math"}],
+            },
+            "error": "secret",
+        }
+        plugin.state.tasks = {
+            "job": task,
+            "foreign": {**task, "class_name": "B"},
+            "peer": {**task, "shares": {"peer-key": {"umo": "other"}}},
+        }
+
+        async def query(**kw):
+            return json.loads(await plugin.query_group_homework(event, **kw))
+
+        data = await query(start="2026-11-01", end="2026-11-01")
+        (item,) = data["items"]
+        self.assertEqual(
+            item["homework_pages"],
+            [
+                {
+                    "page": 7,
+                    "content": "math",
+                    "image_url": "https://school.test/share/mine/image/7",
+                }
+            ],
+        )
+        self.assertEqual(item["pdf_url"], "https://school.test/share/mine/pdf")
+        self.assertNotIn("notes", str(data))
+        self.assertNotIn("secret", str(data))
+        self.assertEqual(
+            (await query(board_id="job", include_summary=True))["items"][0]["summary"],
+            "notes",
+        )
+        task["shares"]["mine"].update(summary=False, pdf=False, images=False)
+        detail = (await query(board_id="job", include_summary=True))["items"][0]
+        self.assertIsNone(detail["pdf_url"])
+        self.assertIsNone(detail["homework_pages"][0]["image_url"])
+        self.assertNotIn("summary", detail)
+        for key in ("peer", "foreign", "unknown"):
+            self.assertEqual(await query(board_id=key), await query(board_id="missing"))
+        task["shares"].clear()
+        self.assertIn("error", await query(board_id="job"))
+        current = plugin.config["groups"][0]
+        for changes in (
+            {"ai_query": 1},
+            {"enabled": False},
+            {"group_id": "2"},
+            {"class_name": "invalid"},
+        ):
+            plugin.config["groups"] = [{**current, **changes}]
+            self.assertIn("error", await query())
+        plugin.config["groups"] = [current, current]
+        self.assertIn("error", await query())
+        plugin.config["groups"] = [current]
+        event.is_private_chat.return_value = True
+        self.assertIn("error", await query())
+
+    async def test_history_bounds_and_unfinished_work(self):
+        plugin = self.plugin(
+            {**CONFIG, "groups": [{"umo": "g", "class_name": "A", "enabled": True}]}
+        )
+        event = Mock(unified_msg_origin="g")
+        event.get_group_id.return_value = "1"
+        event.is_private_chat.return_value = False
+
+        async def query(**kw):
+            return json.loads(await plugin.query_group_homework(event, **kw))
+
+        self.assertIn("error", await query())
+        plugin.config["groups"][0]["ai_query"] = True
+        now = datetime.now()
+        plugin.state.tasks = {
+            str(i): {
+                "class_name": "A",
+                "recipient_umos": ["g"],
+                "status": ["queued", "processing", "failed"][i % 3],
+                "uploaded_at": (now - timedelta(days=i)).isoformat(),
+                "error": "private",
+                "result": {"summary": "hidden"},
+            }
+            for i in range(10)
+        }
+        plugin.state.tasks["peer"] = {
+            **plugin.state.tasks["0"],
+            "recipient_umos": ["other"],
+        }
+        result = await query()
+        self.assertEqual([t["board_id"] for t in result["items"]], list("01234"))
+        self.assertTrue(result["has_more"])
+        self.assertNotIn("private", str(result))
+        self.assertNotIn("hidden", str(result))
+        self.assertEqual(len((await query(limit=20))["items"]), 7)
+        self.assertEqual(
+            len(
+                (
+                    await query(
+                        limit=20, start=(now - timedelta(days=12)).date().isoformat()
+                    )
+                )["items"]
+            ),
+            10,
+        )
+        for kw in (
+            {"limit": True},
+            {"limit": 21},
+            {"limit": 0},
+            {"start": "bad"},
+            {"start": "2026-02-01", "end": "2026-01-01"},
+            {"include_summary": True},
+        ):
+            self.assertIn("error", await query(**kw))
+
+    async def test_dashboard_authorization_retry_and_revocation(self):
+        admin = importlib.import_module("astrbot_plugin_astrahomework.admin")
+        plugin = self.plugin(
+            {**CONFIG, "groups": [{"umo": "group", "class_name": "A", "enabled": True}]}
+        )
+        plugin.api.running = set()
+        plugin.state.tasks["job"] = {
+            "id": "job",
+            "status": "failed",
+            "class_name": "A",
+            "path": "private.pdf",
+        }
+        context = Mock()
+        web = types.ModuleType("astrbot.api.web")
+        web.request = Mock(
+            username=None, query=Mock(get=lambda key, default=None, **kwargs: default)
+        )
+        web.json_response = lambda body, status_code=200: (status_code, body)
+        with patch.dict(sys.modules, {"astrbot.api.web": web}):
+            admin.register_admin(context, plugin)
+        overview, change = [
+            call.args[1] for call in context.register_web_api.call_args_list
+        ]
+        self.assertEqual((await overview())[0], 403)
+        self.assertEqual((await change())[0], 403)
+        web.request.username = "admin"
+        view = json.dumps((await overview())[1])
+        for secret in ("token-a", "private.pdf"):
+            self.assertNotIn(secret, view)
+        web.request.json = AsyncMock(return_value={"action": "retry", "id": "job"})
+        self.assertTrue((await change())[1]["ok"])
+        self.assertEqual((await change())[1]["status"], "error")
+        plugin.api.enqueue.assert_called_once_with("job")
+        task = plugin.state.tasks["job"]
+        task.update(status="completed", shares={"secret": {}})
+        await admin.apply_change(plugin, {"action": "revoke", "id": "job"})
+        self.assertEqual(task["shares"], {})
+        group = {
+            "action": "group",
+            "umo": "group",
+            "class_name": "B",
+            "enabled": False,
+            **state_module.DEFAULT_OPTIONS,
+        }
+        plugin.config.save_config_async.side_effect = OSError()
+        with self.assertRaises(OSError):
+            await admin.apply_change(plugin, group)
+        self.assertEqual(plugin.config["groups"][0]["class_name"], "A")
 
     async def test_subscribe_defaults_and_repeated_disabled(self):
         plugin = self.plugin(CONFIG)

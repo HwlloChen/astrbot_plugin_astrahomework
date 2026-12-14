@@ -1,0 +1,251 @@
+:root {
+  color-scheme: light dark;
+  --paper: #f4f4f2;
+  --panel: #fff;
+  --ink: #191919;
+  --line: #c9c9c5;
+  --muted: #61615d;
+  --yellow: #fffa00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #191919;
+    --panel: #242424;
+    --ink: #ededed;
+    --line: #494949;
+    --muted: #bdbdb9;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    15px/1.6 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+main {
+  max-width: 1160px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 54px);
+}
+header,
+nav,
+form,
+footer,
+.row,
+label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(25px, 4vw, 40px);
+  line-height: 1.3;
+  letter-spacing: -0.04em;
+}
+small,
+#note,
+footer {
+  color: var(--muted);
+  font-size: 13px;
+}
+header small {
+  font: bold 12px monospace;
+  letter-spacing: 0.15em;
+}
+button,
+select,
+input {
+  font: inherit;
+  padding: 8px 14px;
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: inherit;
+  border-radius: 0;
+}
+button {
+  cursor: pointer;
+  font-weight: 650;
+  border: 0;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%
+  );
+}
+button:focus-visible {
+  box-shadow: inset 0 0 0 3px currentColor;
+}
+button:hover:not(:disabled),
+[aria-pressed="true"],
+form button,
+.primary {
+  background: var(--yellow);
+  color: #161616;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #191919;
+  color: white;
+  margin: 26px 0 30px;
+  border-top: 4px solid var(--yellow);
+}
+#metrics div {
+  padding: 18px 9%;
+  border-right: 1px solid #424242;
+  font-size: 13px;
+}
+strong {
+  display: block;
+  font: 600 clamp(30px, 4vw, 48px)/1.2 monospace;
+  letter-spacing: -0.05em;
+}
+nav {
+  justify-content: start;
+  border-bottom: 2px solid var(--ink);
+  gap: 4px;
+}
+nav button {
+  padding-inline: 24px;
+}
+form {
+  margin-top: 20px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+input[type="search"] {
+  flex: 1 1 240px;
+}
+select {
+  max-width: 100%;
+}
+#note,
+#error {
+  margin: 12px 0;
+}
+#note:empty,
+#error:empty,
+[hidden] {
+  display: none !important;
+}
+#rows {
+  margin: 16px 0;
+  background: var(--panel);
+}
+.row {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 14px;
+}
+.row small {
+  display: block;
+}
+.row b {
+  font-size: 16px;
+}
+.row button {
+  background: var(--paper);
+}
+footer {
+  justify-content: flex-end;
+}
+footer span {
+  margin-right: auto;
+}
+dialog {
+  padding: 24px;
+  width: min(600px, 95vw);
+  border: none;
+  border-top: 5px solid var(--yellow);
+  background: var(--panel);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #0009;
+}
+dialog header {
+  padding-bottom: 14px;
+  border-bottom: 2px solid;
+}
+#detail p,
+label {
+  white-space: pre-wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+#detail button {
+  margin-top: 16px;
+}
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: var(--ink);
+}
+label {
+  min-height: 48px;
+}
+label select {
+  max-width: 70%;
+}
+@media (max-width: 620px) {
+  #metrics {
+    grid-template-columns: 1fr 1fr;
+    margin: 18px 0;
+  }
+  #metrics div {
+    padding: 12px 16px;
+    border-bottom: 1px solid #424242;
+  }
+  form input {
+    width: 100%;
+    flex-basis: 100% !important;
+  }
+  form select {
+    flex: 1;
+    padding: 6px;
+  }
+  .row {
+    grid-template-columns: 1fr auto;
+    padding: 12px;
+    gap: 5px;
+  }
+  .row button {
+    grid-area: 1/2/3/3;
+  }
+  .row span {
+    font-size: 14px;
+  }
+  footer {
+    gap: 6px;
+  }
+  button {
+    padding: 8px 12px;
+  }
+  dialog {
+    padding: 16px;
+  }
+}

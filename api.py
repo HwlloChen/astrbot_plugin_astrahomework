@@ -1,6 +1,7 @@
 """Authenticated upload/configuration handlers and capability-based share routes."""
 
 import asyncio
+import logging
 import secrets
 from datetime import datetime
 
@@ -34,6 +35,9 @@ class HomeworkApi:
         self.process = process
         self.config = config
         self.jobs = set()
+        self.running = set()
+        self.stopping = False
+        self.logger = logging.getLogger(__name__)
         self.http = HttpService(self)
         self._processing_lock = asyncio.Lock()
 
@@ -41,12 +45,19 @@ class HomeworkApi:
         """Serialize PDF work to bound memory and avoid concurrent PyMuPDF workers."""
         try:
             async with self._processing_lock:
-                await self.process(key)
+                self.running.add(key)
+                try:
+                    await self.process(key)
+                finally:
+                    self.running.discard(key)
         except asyncio.CancelledError:
             task = self.state.tasks[key]
             if task.get("status") == "queued":
                 task.update(status="failed", error="Processing interrupted")
-                self.state.save()
+                self.state.save(key)
+                self.logger.info(
+                    f"Task {key} processing finished status=failed (queue interrupted)"
+                )
             raise
 
     def authorized(self, request):
@@ -64,23 +75,25 @@ class HomeworkApi:
         return class_name
 
     async def start(self):
+        self.stopping = False
         await self.http.start()
 
     async def stop(self):
         """Drain HTTP handlers before cancelling a stable snapshot of queued work."""
+        self.stopping = True
         await self.http.stop()
         jobs = tuple(self.jobs)
         for job in jobs:
             job.cancel()
         if jobs:
             await asyncio.gather(*jobs, return_exceptions=True)
-        changed = False
-        for task in self.state.tasks.values():
+        for key, task in self.state.tasks.items():
             if task.get("status") == "queued":
                 task.update(status="failed", error="Processing interrupted")
-                changed = True
-        if changed:
-            self.state.save()
+                self.state.save(key)
+                self.logger.info(
+                    f"Task {key} processing finished status=failed (queue interrupted)"
+                )
 
     async def health(self, request):
         class_name = self.require_auth(request)
@@ -170,6 +183,11 @@ class HomeworkApi:
         key = secrets.token_urlsafe(24)
         task = {
             "id": key,
+            "recipient_umos": [
+                g["umo"] for g in matching_groups(self.config, class_name)
+            ],
+            "uploaded_at": today.isoformat(timespec="seconds"),
+            "size": size,
             "name": path.name,
             "modified": (
                 source_modified or datetime.fromtimestamp(path.stat().st_mtime)
@@ -184,15 +202,20 @@ class HomeworkApi:
         }
         try:
             self.state.tasks[key] = task
-            self.state.save()
+            self.state.save(key)
         except Exception:
             self.state.tasks.pop(key, None)
             path.unlink(missing_ok=True)
             raise
+        self.logger.info(f"Task {key} upload accepted ({size} bytes)")
+        self.enqueue(key)
+        return web.json_response({"id": key, "status": "queued"}, status=202)
+
+    def enqueue(self, key):
+        """Schedule a persisted upload or a manual retry."""
         job = asyncio.create_task(self.run_job(key))
         self.jobs.add(job)
         job.add_done_callback(self.jobs.discard)
-        return web.json_response({"id": key, "status": "queued"}, status=202)
 
     async def task_status(self, request):
         """Return status plus coarse progress for the owning class only.

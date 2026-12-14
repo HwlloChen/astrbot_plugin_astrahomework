@@ -29,6 +29,7 @@
           "group_name": {"description": "群名称", "type": "string", "default": ""},
           "group_id": {"description": "群 ID", "type": "string", "default": ""},
           "umo": {"description": "统一消息来源（UMO）", "type": "string", "default": ""},
+          "ai_query": {"description": "允许群内 AI 查询本群历史作业", "type": "bool", "default": false, "hint": "仅限已启用且绑定有效班级的当前群。AI 可以读取本群的作业文字和已有分享链接，默认不返回课堂总结。"},
           "homework": {"description": "启用每日作业提取", "type": "bool", "default": true},
           "summary": {"description": "启用今日白板总结", "type": "bool", "default": true},
           "send_homework_text": {"description": "推送作业文字", "type": "bool", "default": true},

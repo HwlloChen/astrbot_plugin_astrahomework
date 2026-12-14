@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add the opt-in query_group_homework tool for group-scoped history, status, original share links and optional classroom summaries.
+
+- Add 扩展功能 → 白板作业管理 for task search, results, manual retries, link revocation and group settings. Existing dashboard settings remain available.
+- Import state.json once into SQLite, preserving share keys and file paths. Log accepted uploads and final processing outcomes.
+- Recover redundant JSON delimiters, retry malformed batches independently and fall back to ordered notes if consolidation fails.
+
 - Reduce contour density with padded SVG tiles and staggered right/left rows; retain viewport coverage and parallax without aligning both sides.
 
 - Fix blank contour backgrounds near the page bottom by extending both layers beyond the viewport and repeating their masks vertically; verify long-document scroll coverage.
